@@ -51,6 +51,7 @@ export async function createChatController(
         documentId: document._id,
         documentName: document.filename,
         title: "New chat",
+        messageCountsInitialized: true,
     });
 
     return Response.json(

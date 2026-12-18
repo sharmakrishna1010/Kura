@@ -9,6 +9,7 @@ import { connectDB } from "@/lib/mongo";
 import { addTokens } from "@/utils/token-usage";
 import { assertGoogleConfigured } from "@/utils/google-ai";
 import { embedQuery } from "@/utils/google-embeddings";
+import { MAX_MESSAGE_CHARACTERS } from "@/utils/message-limits";
 import {
     generateDocumentAnswer,
     type ChatHistoryMessage,
@@ -16,10 +17,10 @@ import {
 } from "@/utils/gemini-chat";
 
 const EMBEDDING_DIMENSIONS = 768;
-const MAX_QUESTION_CHARACTERS = 2000;
 const MAX_CONTEXT_CHUNKS = 10;
 const MAX_CHUNKS_PER_PAGE = 2;
 const CHAT_HISTORY_LIMIT = 8;
+const MAX_MESSAGES_PER_ROLE = 50;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === "object" && value !== null;
@@ -82,10 +83,10 @@ export async function chatWithDocumentController(
         );
     }
 
-    if (question.length > MAX_QUESTION_CHARACTERS) {
+    if (question.length > MAX_MESSAGE_CHARACTERS) {
         return Response.json(
             {
-                error: `A message cannot exceed ${MAX_QUESTION_CHARACTERS} characters`,
+                error: `A message cannot exceed ${MAX_MESSAGE_CHARACTERS} characters`,
             },
             { status: 413 }
         );
@@ -115,6 +116,51 @@ export async function chatWithDocumentController(
         });
         if (!conversation) {
             return Response.json({ error: "Chat not found" }, { status: 404 });
+        }
+
+        if (!conversation.messageCountsInitialized) {
+            const [userMessageCount, assistantMessageCount] = await Promise.all([
+                Message.countDocuments({
+                    conversationId: conversation._id,
+                    userId,
+                    role: "user",
+                }),
+                Message.countDocuments({
+                    conversationId: conversation._id,
+                    userId,
+                    role: "assistant",
+                }),
+            ]);
+            conversation = await Conversation.findOneAndUpdate(
+                {
+                    _id: conversation._id,
+                    userId,
+                    messageCountsInitialized: { $ne: true },
+                },
+                {
+                    $set: {
+                        userMessageCount,
+                        assistantMessageCount,
+                        messageCountsInitialized: true,
+                    },
+                },
+                { new: true }
+            ) ?? await Conversation.findOne({ _id: conversation._id, userId });
+            if (!conversation) {
+                return Response.json({ error: "Chat not found" }, { status: 404 });
+            }
+        }
+
+        if (
+            conversation.userMessageCount >= MAX_MESSAGES_PER_ROLE ||
+            conversation.assistantMessageCount >= MAX_MESSAGES_PER_ROLE
+        ) {
+            return Response.json(
+                {
+                    error: `This chat has reached its limit of ${MAX_MESSAGES_PER_ROLE} messages from you and ${MAX_MESSAGES_PER_ROLE} replies. Start a new chat to continue.`,
+                },
+                { status: 409 }
+            );
         }
     }
 
@@ -254,54 +300,99 @@ export async function chatWithDocumentController(
             documentName: document.filename,
             title: newTitle,
             lastMessageAt: new Date(),
+            messageCountsInitialized: true,
         });
-    } else {
-        const title =
-            conversation.title && conversation.title !== "New chat"
-                ? conversation.title
-                : newTitle;
-        const updateResult = await Conversation.updateOne(
-            { _id: conversation._id, userId },
-            { $set: { title, lastMessageAt: new Date() } }
-        );
-        if (updateResult.matchedCount !== 1) {
-            return Response.json({ error: "Chat not found" }, { status: 404 });
-        }
     }
 
     const totalTokens =
         queryEmbedding.tokensUsed + answer.inputTokens + answer.outputTokens;
     await addTokens(userId, totalTokens);
 
-    const [userMessage, assistantMessage] = await Message.create([
-        {
-            conversationId: conversation._id,
-            userId,
-            role: "user",
-            content: question,
-            tokensIn: queryEmbedding.tokensUsed,
-        },
-        {
-            conversationId: conversation._id,
-            userId,
-            role: "assistant",
-            content: answer.answer,
-            citedPages: answer.citedPages,
-            tokensIn: answer.inputTokens,
-            tokensOut: answer.outputTokens,
-        },
-    ]);
+    const conversationId = conversation._id;
+    const title =
+        conversation.title && conversation.title !== "New chat"
+            ? conversation.title
+            : newTitle;
+    const userMessageId = new Types.ObjectId();
+    const assistantMessageId = new Types.ObjectId();
+    const session = await Conversation.startSession();
+    let messageLimitReached = false;
+    try {
+        await session.withTransaction(async () => {
+            const updatedConversation = await Conversation.findOneAndUpdate(
+                {
+                    _id: conversationId,
+                    userId,
+                    messageCountsInitialized: true,
+                    userMessageCount: { $lt: MAX_MESSAGES_PER_ROLE },
+                    assistantMessageCount: { $lt: MAX_MESSAGES_PER_ROLE },
+                },
+                {
+                    $inc: {
+                        userMessageCount: 1,
+                        assistantMessageCount: 1,
+                    },
+                    $set: { title, lastMessageAt: new Date() },
+                },
+                { new: true, session }
+            );
+            if (!updatedConversation) {
+                messageLimitReached = true;
+                return;
+            }
+
+            await Message.create(
+                [
+                    {
+                        _id: userMessageId,
+                        conversationId,
+                        userId,
+                        role: "user",
+                        content: question,
+                        tokensIn: queryEmbedding.tokensUsed,
+                    },
+                    {
+                        _id: assistantMessageId,
+                        conversationId,
+                        userId,
+                        role: "assistant",
+                        content: answer.answer,
+                        citedPages: answer.citedPages,
+                        tokensIn: answer.inputTokens,
+                        tokensOut: answer.outputTokens,
+                    },
+                ],
+                { session }
+            );
+        });
+    } finally {
+        await session.endSession();
+    }
+
+    if (messageLimitReached) {
+        const chatExists = await Conversation.exists({ _id: conversationId, userId });
+        if (!chatExists) {
+            return Response.json({ error: "Chat not found" }, { status: 404 });
+        }
+
+        return Response.json(
+            {
+                error: `This chat has reached its limit of ${MAX_MESSAGES_PER_ROLE} messages from you and ${MAX_MESSAGES_PER_ROLE} replies. Start a new chat to continue.`,
+            },
+            { status: 409 }
+        );
+    }
 
     return Response.json({
-        conversationId: conversation._id.toString(),
+        conversationId: conversationId.toString(),
         userMessage: {
-            id: userMessage._id.toString(),
-            content: userMessage.content,
+            id: userMessageId.toString(),
+            content: question,
         },
         assistantMessage: {
-            id: assistantMessage._id.toString(),
-            content: assistantMessage.content,
-            citedPages: assistantMessage.citedPages,
+            id: assistantMessageId.toString(),
+            content: answer.answer,
+            citedPages: answer.citedPages,
         },
     });
 }

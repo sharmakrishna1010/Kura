@@ -1,4 +1,8 @@
 import { getGoogleAI } from "@/utils/google-ai";
+import {
+    limitCharacters,
+    MAX_MESSAGE_CHARACTERS,
+} from "@/utils/message-limits";
 import { estimateTokenCount } from "@/utils/text-chunking";
 
 const MODEL = "gemini-3.5-flash-lite";
@@ -20,6 +24,7 @@ const SYSTEM_INSTRUCTION = [
     "If the excerpts contain no relevant information, say that you could not find it in this PDF.",
     "For a summary or overview request, summarize the useful information in the excerpts and mention that the summary may be incomplete if the excerpts do not cover the whole PDF.",
     "Cite factual statements with the exact page format [Page N], using only pages present in the excerpts.",
+    `Keep each reply at or under ${MAX_MESSAGE_CHARACTERS} characters.`,
 ].join(" ");
 
 export async function generateDocumentAnswer(
@@ -55,10 +60,11 @@ export async function generateDocumentAnswer(
         },
     });
 
-    const answer = response.text?.trim();
-    if (!answer) {
+    const generatedAnswer = response.text?.trim();
+    if (!generatedAnswer) {
         throw new Error("Google did not return an answer");
     }
+    const answer = limitCharacters(generatedAnswer);
 
     const availablePages = new Set(excerpts.map((excerpt) => excerpt.page));
     const citedPages = [
@@ -98,6 +104,6 @@ export async function generateDocumentAnswer(
               ),
         outputTokens: hasReportedOutputTokens
             ? candidateTokenCount
-            : estimateTokenCount(answer),
+            : estimateTokenCount(generatedAnswer),
     };
 }

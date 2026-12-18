@@ -113,6 +113,23 @@ const conversationSchema = new Schema(
             type: Date,
             default: Date.now,
         },
+
+        userMessageCount: {
+            type: Number,
+            default: 0,
+            min: 0,
+        },
+
+        assistantMessageCount: {
+            type: Number,
+            default: 0,
+            min: 0,
+        },
+
+        messageCountsInitialized: {
+            type: Boolean,
+            default: false,
+        },
     },
     {
         timestamps: {
