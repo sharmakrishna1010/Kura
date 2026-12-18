@@ -1,3 +1,4 @@
+import { setServers } from "node:dns";
 import mongoose from "mongoose";
 
 type MongooseCache = {
@@ -32,6 +33,10 @@ export async function connectDB(): Promise<typeof mongoose> {
 
   // Create a connection only if one doesn't exist
   if (!cached.promise) {
+    if (process.env.NODE_ENV === "development") {
+      setServers(["1.1.1.1", "1.0.0.1"]);
+    }
+
     cached.promise = mongoose
       .connect(uri, {
         dbName: process.env.MONGODB_DB ?? "kura",
