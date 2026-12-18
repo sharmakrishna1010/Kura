@@ -1,44 +1,48 @@
-import { GoogleGenAI } from "@google/genai";
 import type { TextChunk } from "@/utils/text-chunking";
+import { estimateTokenCount } from "@/utils/text-chunking";
+import { getGoogleAI } from "@/utils/google-ai";
 
 const MODEL = "gemini-embedding-001";
 const EMBEDDING_DIMENSIONS = 768;
 const BATCH_SIZE = 16;
 
-let client: GoogleGenAI | undefined;
-
-function getClient(): GoogleGenAI {
-    if (!client) {
-        const apiKey = process.env.GEMINI_API_KEY;
-        if (!apiKey) {
-            throw new Error("GEMINI_API_KEY is missing from environment variables");
-        }
-
-        client = new GoogleGenAI({ apiKey });
-    }
-
-    return client;
-}
-
-export function assertGoogleConfigured(): void {
-    getClient();
-}
-
 export async function embedTextChunks(
     chunks: TextChunk[]
 ): Promise<{ embeddings: number[][]; tokensUsed: number }> {
-    const google = getClient();
+    return embedTexts(
+        chunks.map((chunk) => chunk.content),
+        "RETRIEVAL_DOCUMENT"
+    );
+}
+
+export async function embedQuery(
+    query: string
+): Promise<{ embedding: number[]; tokensUsed: number }> {
+    const result = await embedTexts([query], "RETRIEVAL_QUERY");
+    const embedding = result.embeddings[0];
+    if (!embedding) {
+        throw new Error("Google did not return an embedding for the query");
+    }
+
+    return { embedding, tokensUsed: result.tokensUsed };
+}
+
+async function embedTexts(
+    texts: string[],
+    taskType: "RETRIEVAL_DOCUMENT" | "RETRIEVAL_QUERY"
+): Promise<{ embeddings: number[][]; tokensUsed: number }> {
+    const google = getGoogleAI();
     const embeddings: number[][] = [];
     let tokensUsed = 0;
     let usedEstimatedTokenCount = false;
 
-    for (let offset = 0; offset < chunks.length; offset += BATCH_SIZE) {
-        const batch = chunks.slice(offset, offset + BATCH_SIZE);
+    for (let offset = 0; offset < texts.length; offset += BATCH_SIZE) {
+        const batch = texts.slice(offset, offset + BATCH_SIZE);
         const response = await google.models.embedContent({
             model: MODEL,
-            contents: batch.map((chunk) => chunk.content),
+            contents: batch,
             config: {
-                taskType: "RETRIEVAL_DOCUMENT",
+                taskType,
                 outputDimensionality: EMBEDDING_DIMENSIONS,
             },
         });
@@ -96,7 +100,10 @@ export async function embedTextChunks(
         }
 
         usedEstimatedTokenCount = true;
-        tokensUsed += batch.reduce((total, chunk) => total + chunk.tokenCount, 0);
+        tokensUsed += batch.reduce(
+            (total, text) => total + estimateTokenCount(text),
+            0
+        );
     }
 
     if (usedEstimatedTokenCount) {

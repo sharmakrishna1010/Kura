@@ -3,7 +3,8 @@ import { connectDB } from "@/lib/mongo";
 import { deleteR2Object, uploadPdfToR2 } from "@/utils/r2-storage";
 import { validatePdfUpload } from "@/utils/document-validation";
 import { addTokens } from "@/utils/token-usage";
-import { assertGoogleConfigured, embedTextChunks } from "@/utils/google-embeddings";
+import { assertGoogleConfigured } from "@/utils/google-ai";
+import { embedTextChunks } from "@/utils/google-embeddings";
 import { chunkPages } from "@/utils/text-chunking";
 
 const MAX_DOCUMENTS_PER_USER = 5;
@@ -86,6 +87,40 @@ export async function uploadDocumentController(
     }
 
     const documentId = document._id.toString();
+    const activeDocumentCount = await Doc.countDocuments({
+        userId,
+        status: { $ne: "failed" },
+    });
+    if (activeDocumentCount > MAX_DOCUMENTS_PER_USER) {
+        try {
+            const updateResult = await Doc.updateOne(
+                { _id: document._id, userId },
+                { status: "failed" }
+            );
+            if (updateResult.matchedCount !== 1) {
+                throw new Error("Could not reject the over-limit document");
+            }
+            await deleteR2Object(r2Key);
+        } catch (cleanupError) {
+            console.error(
+                "Failed to clean up PDF rejected by the upload limit",
+                cleanupError
+            );
+            return Response.json(
+                {
+                    error:
+                        "The upload limit was reached, but the rejected PDF could not be removed from storage.",
+                },
+                { status: 500 }
+            );
+        }
+
+        return Response.json(
+            { error: `You can upload at most ${MAX_DOCUMENTS_PER_USER} documents` },
+            { status: 409 }
+        );
+    }
+
     try {
         const embeddingResult = await embedTextChunks(chunks);
         const chunkDocuments = chunks.map((chunk, index) => {

@@ -11,7 +11,7 @@ export type TextChunk = {
     tokenCount: number;
 };
 
-function countTokens(text: string): number {
+export function estimateTokenCount(text: string): number {
     return encoding.encode(text).length;
 }
 
@@ -22,7 +22,9 @@ function findChunkEnd(characters: string[], start: number): number {
 
     while (low <= high) {
         const middle = Math.floor((low + high) / 2);
-        const tokenCount = countTokens(characters.slice(start, middle).join(""));
+        const tokenCount = estimateTokenCount(
+            characters.slice(start, middle).join("")
+        );
 
         if (tokenCount <= MAX_CHUNK_TOKENS) {
             best = middle;
@@ -55,7 +57,9 @@ function findNextChunkStart(
 
     while (low <= high) {
         const middle = Math.floor((low + high) / 2);
-        const tokenCount = countTokens(characters.slice(middle, chunkEnd).join(""));
+        const tokenCount = estimateTokenCount(
+            characters.slice(middle, chunkEnd).join("")
+        );
 
         if (tokenCount <= OVERLAP_TOKENS) {
             best = middle;
@@ -89,7 +93,7 @@ export function chunkPages(pageTexts: string[]): TextChunk[] {
                     page: pageIndex + 1,
                     chunkIndex,
                     content,
-                    tokenCount: countTokens(content),
+                    tokenCount: estimateTokenCount(content),
                 });
                 chunkIndex += 1;
             }
