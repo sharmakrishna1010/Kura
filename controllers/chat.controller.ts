@@ -144,7 +144,7 @@ export async function chatWithDocumentController(
                         messageCountsInitialized: true,
                     },
                 },
-                { new: true }
+                { returnDocument: "after" }
             ) ?? await Conversation.findOne({ _id: conversation._id, userId });
             if (!conversation) {
                 return Response.json({ error: "Chat not found" }, { status: 404 });
@@ -315,61 +315,25 @@ export async function chatWithDocumentController(
             : newTitle;
     const userMessageId = new Types.ObjectId();
     const assistantMessageId = new Types.ObjectId();
-    const session = await Conversation.startSession();
-    let messageLimitReached = false;
-    try {
-        await session.withTransaction(async () => {
-            const updatedConversation = await Conversation.findOneAndUpdate(
-                {
-                    _id: conversationId,
-                    userId,
-                    messageCountsInitialized: true,
-                    userMessageCount: { $lt: MAX_MESSAGES_PER_ROLE },
-                    assistantMessageCount: { $lt: MAX_MESSAGES_PER_ROLE },
-                },
-                {
-                    $inc: {
-                        userMessageCount: 1,
-                        assistantMessageCount: 1,
-                    },
-                    $set: { title, lastMessageAt: new Date() },
-                },
-                { new: true, session }
-            );
-            if (!updatedConversation) {
-                messageLimitReached = true;
-                return;
-            }
+    const updatedConversation = await Conversation.findOneAndUpdate(
+        {
+            _id: conversationId,
+            userId,
+            messageCountsInitialized: true,
+            userMessageCount: { $lt: MAX_MESSAGES_PER_ROLE },
+            assistantMessageCount: { $lt: MAX_MESSAGES_PER_ROLE },
+        },
+        {
+            $inc: {
+                userMessageCount: 1,
+                assistantMessageCount: 1,
+            },
+            $set: { title, lastMessageAt: new Date() },
+        },
+        { returnDocument: "after" }
+    );
 
-            await Message.create(
-                [
-                    {
-                        _id: userMessageId,
-                        conversationId,
-                        userId,
-                        role: "user",
-                        content: question,
-                        tokensIn: queryEmbedding.tokensUsed,
-                    },
-                    {
-                        _id: assistantMessageId,
-                        conversationId,
-                        userId,
-                        role: "assistant",
-                        content: answer.answer,
-                        citedPages: answer.citedPages,
-                        tokensIn: answer.inputTokens,
-                        tokensOut: answer.outputTokens,
-                    },
-                ],
-                { session }
-            );
-        });
-    } finally {
-        await session.endSession();
-    }
-
-    if (messageLimitReached) {
+    if (!updatedConversation) {
         const chatExists = await Conversation.exists({ _id: conversationId, userId });
         if (!chatExists) {
             return Response.json({ error: "Chat not found" }, { status: 404 });
@@ -381,6 +345,40 @@ export async function chatWithDocumentController(
             },
             { status: 409 }
         );
+    }
+
+    try {
+        await Message.create([
+            {
+                _id: userMessageId,
+                conversationId,
+                userId,
+                role: "user",
+                content: question,
+                tokensIn: queryEmbedding.tokensUsed,
+            },
+            {
+                _id: assistantMessageId,
+                conversationId,
+                userId,
+                role: "assistant",
+                content: answer.answer,
+                citedPages: answer.citedPages,
+                tokensIn: answer.inputTokens,
+                tokensOut: answer.outputTokens,
+            },
+        ]);
+    } catch (error) {
+        await Conversation.updateOne(
+            { _id: conversationId, userId },
+            {
+                $inc: {
+                    userMessageCount: -1,
+                    assistantMessageCount: -1,
+                },
+            }
+        );
+        throw error;
     }
 
     return Response.json({

@@ -23,6 +23,8 @@ export async function POST(
                 : undefined;
         console.error("Unhandled document chat error", {
             errorName: error instanceof Error ? error.name : "UnknownError",
+            message: error instanceof Error ? error.message : String(error),
+            stack: error instanceof Error ? error.stack : undefined,
             statusCode,
         });
         return Response.json(
