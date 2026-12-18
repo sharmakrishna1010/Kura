@@ -97,11 +97,27 @@ const conversationSchema = new Schema(
             ref: "Doc",
             required: true,
         },
+
+        documentName: {
+            type: String,
+            required: true,
+        },
+
+        title: {
+            type: String,
+            required: true,
+            default: "New chat",
+        },
+
+        lastMessageAt: {
+            type: Date,
+            default: Date.now,
+        },
     },
     {
         timestamps: {
             createdAt: true,
-            updatedAt: false,
+            updatedAt: true,
         },
     }
 );
@@ -109,6 +125,11 @@ const conversationSchema = new Schema(
 conversationSchema.index({
     userId: 1,
     documentId: 1,
+});
+
+conversationSchema.index({
+    userId: 1,
+    lastMessageAt: -1,
 });
 
 

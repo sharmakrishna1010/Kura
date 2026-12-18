@@ -1,4 +1,5 @@
-import { Chunk, Doc } from "@/lib/models";
+import { Types } from "mongoose";
+import { Chunk, Conversation, Doc } from "@/lib/models";
 import { connectDB } from "@/lib/mongo";
 import { deleteR2Object, uploadPdfToR2 } from "@/utils/r2-storage";
 import { validatePdfUpload } from "@/utils/document-validation";
@@ -8,6 +9,97 @@ import { embedTextChunks } from "@/utils/google-embeddings";
 import { chunkPages } from "@/utils/text-chunking";
 
 const MAX_DOCUMENTS_PER_USER = 5;
+
+export async function listDocumentsController(userId: string): Promise<Response> {
+    await connectDB();
+
+    const documents = await Doc.find({ userId }).sort({ createdAt: -1 }).lean();
+    const listedDocuments = await Promise.all(
+        documents.map(async (document) => ({
+            id: document._id.toString(),
+            filename: document.filename,
+            sizeBytes: document.sizeBytes,
+            pageCount: document.pageCount,
+            chunkCount: await Chunk.countDocuments({
+                documentId: document._id,
+                userId,
+            }),
+            status: document.status,
+            createdAt: document.createdAt,
+        }))
+    );
+
+    return Response.json({ documents: listedDocuments });
+}
+
+export async function deleteDocumentController(
+    userId: string,
+    documentId: string
+): Promise<Response> {
+    if (!Types.ObjectId.isValid(documentId)) {
+        return Response.json({ error: "Invalid document ID" }, { status: 400 });
+    }
+
+    await connectDB();
+
+    const document = await Doc.findOne({ _id: documentId, userId });
+    if (!document) {
+        return Response.json({ error: "Document not found" }, { status: 404 });
+    }
+
+    if (document.status === "processing") {
+        return Response.json(
+            { error: "Wait for PDF indexing to finish before deleting it" },
+            { status: 409 }
+        );
+    }
+
+    try {
+        await Conversation.updateMany(
+            {
+                userId,
+                documentId: document._id,
+                documentName: { $exists: false },
+            },
+            { $set: { documentName: document.filename } }
+        );
+    } catch (error) {
+        console.error("Failed to preserve the PDF name in chat history", error);
+        return Response.json(
+            { error: "Could not preserve chat history for this PDF" },
+            { status: 500 }
+        );
+    }
+
+    try {
+        await deleteR2Object(document.r2Key);
+    } catch (error) {
+        console.error("Failed to delete PDF from R2", error);
+        return Response.json(
+            { error: "Could not delete the PDF from storage" },
+            { status: 502 }
+        );
+    }
+
+    try {
+        await Chunk.deleteMany({ documentId: document._id, userId });
+        const result = await Doc.deleteOne({ _id: document._id, userId });
+        if (result.deletedCount !== 1) {
+            throw new Error("Could not remove the document record");
+        }
+    } catch (error) {
+        console.error("Failed to remove PDF records from MongoDB", error);
+        return Response.json(
+            {
+                error:
+                    "The PDF was removed from storage, but its database records could not be fully deleted. Please retry.",
+            },
+            { status: 500 }
+        );
+    }
+
+    return Response.json({ message: "PDF and its embeddings were deleted" });
+}
 
 export async function uploadDocumentController(
     request: Request,

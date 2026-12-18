@@ -63,6 +63,17 @@ export async function chatWithDocumentController(
         );
     }
 
+    if (
+        payload.conversationId !== undefined &&
+        (typeof payload.conversationId !== "string" ||
+            !Types.ObjectId.isValid(payload.conversationId))
+    ) {
+        return Response.json(
+            { error: "Invalid conversation ID" },
+            { status: 400 }
+        );
+    }
+
     const question = payload.message.trim();
     if (question.length === 0) {
         return Response.json(
@@ -96,8 +107,19 @@ export async function chatWithDocumentController(
 
     await connectDB();
 
+    let conversation = null;
+    if (typeof payload.conversationId === "string") {
+        conversation = await Conversation.findOne({
+            _id: payload.conversationId,
+            userId,
+        });
+        if (!conversation) {
+            return Response.json({ error: "Chat not found" }, { status: 404 });
+        }
+    }
+
     const document = await Doc.findOne({
-        _id: documentId,
+        _id: conversation?.documentId ?? documentId,
         userId,
         status: "ready",
     });
@@ -192,24 +214,15 @@ export async function chatWithDocumentController(
         ({ page, content }) => ({ page, content })
     );
 
-    let conversation = await Conversation.findOne({
-        userId,
-        documentId: document._id,
-    });
-    if (!conversation) {
-        conversation = await Conversation.create({
-            userId,
-            documentId: document._id,
-        });
-    }
-
-    const previousMessages = await Message.find({
-        conversationId: conversation._id,
-        userId,
-    })
-        .sort({ createdAt: -1 })
-        .limit(CHAT_HISTORY_LIMIT)
-        .lean();
+    const previousMessages = conversation
+        ? await Message.find({
+              conversationId: conversation._id,
+              userId,
+          })
+              .sort({ createdAt: -1 })
+              .limit(CHAT_HISTORY_LIMIT)
+              .lean()
+        : [];
 
     const history: ChatHistoryMessage[] = previousMessages
         .reverse()
@@ -231,6 +244,29 @@ export async function chatWithDocumentController(
             { error: "Could not generate an answer. Please try again." },
             { status: 502 }
         );
+    }
+
+    const newTitle = question.replace(/\s+/g, " ").slice(0, 80);
+    if (!conversation) {
+        conversation = await Conversation.create({
+            userId,
+            documentId: document._id,
+            documentName: document.filename,
+            title: newTitle,
+            lastMessageAt: new Date(),
+        });
+    } else {
+        const title =
+            conversation.title && conversation.title !== "New chat"
+                ? conversation.title
+                : newTitle;
+        const updateResult = await Conversation.updateOne(
+            { _id: conversation._id, userId },
+            { $set: { title, lastMessageAt: new Date() } }
+        );
+        if (updateResult.matchedCount !== 1) {
+            return Response.json({ error: "Chat not found" }, { status: 404 });
+        }
     }
 
     const totalTokens =
