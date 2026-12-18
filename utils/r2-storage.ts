@@ -1,5 +1,6 @@
 import {
     DeleteObjectCommand,
+    GetObjectCommand,
     PutObjectCommand,
     S3Client,
 } from "@aws-sdk/client-s3";
@@ -63,6 +64,19 @@ export async function deleteR2Object(r2Key: string): Promise<void> {
         new DeleteObjectCommand({
             Bucket: getBucketName(),
             Key: r2Key,
+        })
+    );
+}
+
+export async function getPdfFromR2(
+    r2Key: string,
+    range?: string
+) {
+    return getR2Client().send(
+        new GetObjectCommand({
+            Bucket: getBucketName(),
+            Key: r2Key,
+            ...(range ? { Range: range } : {}),
         })
     );
 }

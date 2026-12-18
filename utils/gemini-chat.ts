@@ -6,7 +6,7 @@ import {
 import { estimateTokenCount } from "@/utils/text-chunking";
 
 const MODEL = "gemini-3.5-flash-lite";
-const MAX_OUTPUT_TOKENS = 512;
+const MAX_OUTPUT_TOKENS = 256;
 
 export type ChatHistoryMessage = {
     role: "user" | "assistant";

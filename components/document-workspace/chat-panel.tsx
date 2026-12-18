@@ -10,6 +10,7 @@ import {
   Upload,
 } from "lucide-react";
 import { MAX_MESSAGE_CHARACTERS } from "@/utils/message-limits";
+import { MarkdownMessage } from "./markdown-message";
 import type { useDocumentWorkspace } from "./use-document-workspace";
 
 type WorkspaceState = ReturnType<typeof useDocumentWorkspace>;
@@ -144,7 +145,11 @@ export function ChatPanel({ workspace }: { workspace: WorkspaceState }) {
                     <p className="mb-1 text-[10px] font-semibold tracking-wide opacity-70 uppercase">
                       {message.role === "user" ? "You" : "Kura"}
                     </p>
-                    <p className="whitespace-pre-wrap">{message.content}</p>
+                    {message.role === "assistant" ? (
+                      <MarkdownMessage content={message.content} />
+                    ) : (
+                      <p className="whitespace-pre-wrap">{message.content}</p>
+                    )}
                     {message.role === "assistant" &&
                       message.citedPages.length > 0 && (
                         <p className="mt-2 border-t border-sandstone/70 pt-2 text-[10px] font-medium text-slate">

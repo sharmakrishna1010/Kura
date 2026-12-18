@@ -35,7 +35,7 @@ export function PdfPanel({ workspace }: { workspace: WorkspaceState }) {
   } = workspace;
 
   return (
-    <section className="flex min-h-[620px] min-w-0 flex-col overflow-hidden rounded-[24px] border border-sandstone bg-cream shadow-[0_12px_40px_-32px_rgba(44,43,41,0.38)]">
+    <section className="hidden min-h-[620px] min-w-0 flex-col overflow-hidden rounded-[24px] border border-sandstone bg-cream shadow-[0_12px_40px_-32px_rgba(44,43,41,0.38)] xl:flex">
       <div className="flex min-h-[82px] items-center justify-between gap-3 border-b border-sandstone px-5 sm:px-7">
         <div className="flex min-w-0 items-center gap-3">
           <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-sage text-charcoal">
@@ -86,11 +86,16 @@ export function PdfPanel({ workspace }: { workspace: WorkspaceState }) {
           aria-label="Choose a PDF"
         />
 
-        {file ? (
+        {file || activeDocument?.available ? (
           <>
             <iframe
               ref={previewFrameRef}
-              title={`Preview of ${file.name}`}
+              src={
+                file || !activeDocument
+                  ? undefined
+                  : `/api/documents/${encodeURIComponent(activeDocument.documentId)}/file`
+              }
+              title={`Preview of ${file?.name ?? activeDocument?.filename ?? "PDF"}`}
               className="h-full min-h-[470px] w-full flex-1 bg-putty"
             />
             {phase === "uploading" && (

@@ -1,9 +1,8 @@
-import { ClerkProvider, Show, UserButton } from "@clerk/nextjs";
+import { ClerkProvider } from "@clerk/nextjs";
 import { shadcn } from "@clerk/ui/themes";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Geist, Geist_Mono } from "next/font/google";
-import { Suspense } from "react";
+import { SiteHeader } from "@/components/site-header";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -32,19 +31,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         <ClerkProvider appearance={{ theme: shadcn }}>
-          <header className="flex h-16 items-center justify-between border-b border-sandstone bg-linen px-6">
-            <Link
-              href="/"
-              className="text-xl font-semibold tracking-tight text-charcoal"
-            >
-              Kura
-            </Link>
-            <Suspense fallback={<div className="size-8" />}>
-              <Show when="signed-in">
-                <UserButton />
-              </Show>
-            </Suspense>
-          </header>
+          <SiteHeader />
           <div className="flex flex-1 flex-col">{children}</div>
         </ClerkProvider>
       </body>

@@ -1,14 +1,16 @@
 "use client";
 
-import { Plus, Trash2, Upload } from "lucide-react";
+import { Plus, Trash2, Upload, X } from "lucide-react";
 import type { useDocumentWorkspace } from "./use-document-workspace";
 
 type WorkspaceState = ReturnType<typeof useDocumentWorkspace>;
 
 export function WorkspaceSidebar({
   workspace,
+  onNavigate,
 }: {
   workspace: WorkspaceState;
+  onNavigate: () => void;
 }) {
   const {
     fileInputRef,
@@ -31,10 +33,29 @@ export function WorkspaceSidebar({
   } = workspace;
 
   return (
-    <aside className="flex min-w-0 flex-col gap-3 rounded-[24px] border border-sandstone bg-cream p-3 shadow-[0_12px_40px_-32px_rgba(44,43,41,0.38)] xl:min-h-[680px]">
+    <aside
+      aria-label="PDFs and chat history"
+      className="flex h-full min-w-0 flex-col gap-3 overflow-hidden rounded-[24px] border border-sandstone bg-cream p-3 shadow-[0_12px_40px_-32px_rgba(44,43,41,0.38)] xl:min-h-[680px]"
+    >
+      <div className="flex items-center justify-between px-1 xl:hidden">
+        <p className="text-[10px] font-semibold tracking-[0.16em] text-slate uppercase">
+          Your library
+        </p>
+        <button
+          type="button"
+          onClick={onNavigate}
+          aria-label="Close PDFs and chat history"
+          className="flex size-8 items-center justify-center rounded-lg text-slate transition hover:bg-putty hover:text-charcoal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-clay"
+        >
+          <X size={16} />
+        </button>
+      </div>
       <button
         type="button"
-        onClick={startNewChat}
+        onClick={() => {
+          startNewChat();
+          onNavigate();
+        }}
         disabled={
           phase === "uploading" ||
           isSending ||
@@ -63,7 +84,10 @@ export function WorkspaceSidebar({
           </h2>
           <button
             type="button"
-            onClick={() => fileInputRef.current?.click()}
+            onClick={() => {
+              fileInputRef.current?.click();
+              onNavigate();
+            }}
             disabled={
               phase === "uploading" ||
               isSending ||
@@ -91,7 +115,10 @@ export function WorkspaceSidebar({
               >
                 <button
                   type="button"
-                  onClick={() => void startChatWithDocument(document)}
+                  onClick={() => {
+                    void startChatWithDocument(document);
+                    onNavigate();
+                  }}
                   disabled={
                     document.status !== "ready" ||
                     phase === "uploading" ||
@@ -164,7 +191,10 @@ export function WorkspaceSidebar({
               >
                 <button
                   type="button"
-                  onClick={() => void openSavedChat(chat)}
+                  onClick={() => {
+                    void openSavedChat(chat);
+                    onNavigate();
+                  }}
                   disabled={
                     loadingChatId !== null ||
                     deletingChatId !== null ||

@@ -17,8 +17,8 @@ workspace at `/workspace`.
 - Keep separate chats and reopen saved conversations from chat history.
 - Delete a PDF and its stored file and embeddings without deleting its chats.
   Deleting a chat removes that conversation and its messages.
-- Limit each chat to 50 user messages and 50 Kura replies. Messages are limited
-  to 10,000 characters.
+- Limit each chat to 50 user messages and 50 Kura replies. Gemini responses are
+  capped at 256 output tokens, and messages are limited to 10,000 characters.
 
 PDF files are stored in Cloudflare R2. Document metadata, text chunks,
 embeddings, conversations, and messages are stored in MongoDB.

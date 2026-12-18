@@ -1,7 +1,11 @@
 import { Types } from "mongoose";
 import { Chunk, Conversation, Doc } from "@/lib/models";
 import { connectDB } from "@/lib/mongo";
-import { deleteR2Object, uploadPdfToR2 } from "@/utils/r2-storage";
+import {
+    deleteR2Object,
+    getPdfFromR2,
+    uploadPdfToR2,
+} from "@/utils/r2-storage";
 import { validatePdfUpload } from "@/utils/document-validation";
 import { addTokens } from "@/utils/token-usage";
 import { assertGoogleConfigured } from "@/utils/google-ai";
@@ -9,6 +13,55 @@ import { embedTextChunks } from "@/utils/google-embeddings";
 import { chunkPages } from "@/utils/text-chunking";
 
 const MAX_DOCUMENTS_PER_USER = 5;
+
+export async function getDocumentPdfController(
+    userId: string,
+    documentId: string,
+    range: string | null
+): Promise<Response> {
+    if (!Types.ObjectId.isValid(documentId)) {
+        return Response.json({ error: "Invalid document ID" }, { status: 400 });
+    }
+
+    await connectDB();
+
+    const document = await Doc.findOne({
+        _id: documentId,
+        userId,
+        status: "ready",
+    })
+        .select("r2Key")
+        .lean();
+    if (!document) {
+        return Response.json(
+            { error: "Document not found or not ready" },
+            { status: 404 }
+        );
+    }
+
+    const storedPdf = await getPdfFromR2(document.r2Key, range ?? undefined);
+    if (!storedPdf.Body) {
+        throw new Error("The stored PDF has no response body");
+    }
+
+    const headers = new Headers({
+        "Content-Type": "application/pdf",
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+        "Accept-Ranges": "bytes",
+    });
+    if (storedPdf.ContentLength !== undefined) {
+        headers.set("Content-Length", String(storedPdf.ContentLength));
+    }
+    if (storedPdf.ContentRange) {
+        headers.set("Content-Range", storedPdf.ContentRange);
+    }
+
+    return new Response(storedPdf.Body.transformToWebStream(), {
+        status: storedPdf.ContentRange ? 206 : 200,
+        headers,
+    });
+}
 
 export async function listDocumentsController(userId: string): Promise<Response> {
     await connectDB();
