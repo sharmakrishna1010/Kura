@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { getPostAuthPath } from "@/components/auth/post-auth-redirect";
 import { useSignIn } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -55,7 +56,7 @@ export function SignInForm() {
 
     const { error: finalizeError } = await signIn.finalize({
       navigate: ({ decorateUrl }) => {
-        const url = decorateUrl("/");
+        const url = decorateUrl(getPostAuthPath());
         if (url.startsWith("http")) {
           window.location.assign(url);
         } else {
@@ -74,7 +75,7 @@ export function SignInForm() {
 
     const { error } = await signIn.sso({
       strategy: "oauth_google",
-      redirectUrl: "/sso-callback",
+      redirectUrl: getPostAuthPath(),
       redirectCallbackUrl: "/sso-callback",
     });
     if (error) {

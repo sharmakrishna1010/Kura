@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { getPostAuthPath } from "@/components/auth/post-auth-redirect";
 import { useSignUp } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -86,7 +87,7 @@ export function SignUpForm() {
   async function finalizeSignUp() {
     const { error } = await signUp.finalize({
       navigate: ({ decorateUrl }) => {
-        const url = decorateUrl("/");
+        const url = decorateUrl(getPostAuthPath());
         if (url.startsWith("http")) {
           window.location.assign(url);
         } else {
@@ -170,7 +171,7 @@ export function SignUpForm() {
 
     const { error } = await signUp.sso({
       strategy: "oauth_google",
-      redirectUrl: "/sso-callback",
+      redirectUrl: getPostAuthPath(),
       redirectCallbackUrl: "/sso-callback",
     });
     if (error) {

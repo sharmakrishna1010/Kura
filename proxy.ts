@@ -1,6 +1,8 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 
 const isPublicRoute = createRouteMatcher([
+  "/",
+  "/robots.txt",
   "/sign-in(.*)",
   "/sign-up(.*)",
   "/sso-callback(.*)",
