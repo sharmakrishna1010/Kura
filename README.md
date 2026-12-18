@@ -14,7 +14,10 @@ workspace at `/workspace`.
   retrieval.
 - Ask questions in a conversation grounded in relevant PDF excerpts. Answers
   cite the source pages.
-- Keep separate chats and reopen saved conversations from chat history.
+- Keep separate chats and reopen saved conversations from chat history. On
+  desktop, view a selected PDF alongside the conversation; on mobile, access
+  PDFs and chat history from a slide-out sidebar.
+- Render Gemini replies with Markdown formatting.
 - Delete a PDF and its stored file and embeddings without deleting its chats.
   Deleting a chat removes that conversation and its messages.
 - Limit each chat to 50 user messages and 50 Kura replies. Gemini responses are
@@ -78,22 +81,6 @@ The application requires them to be positive integers.
 
 The sign-in flow supports email verification codes and Google sign-in. Enable
 the desired authentication methods in your Clerk application.
-
-## Project structure
-
-```text
-app/
-  page.tsx                 Public landing page and demo
-  workspace/               Authenticated PDF workspace route
-  api/                     Authenticated document and chat endpoints
-components/
-  document-workspace.tsx   Workspace composition
-  document-workspace/      PDF, chat, sidebar, and workspace state modules
-  auth/                    Sign-in, sign-up, and redirect handling
-controllers/               Document and chat business logic
-lib/                       MongoDB connection and Mongoose models
-utils/                     PDF processing, embeddings, Gemini, and R2 helpers
-```
 
 ## Checks
 
