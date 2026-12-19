@@ -8,7 +8,8 @@ import { useDocumentWorkspace } from "./document-workspace/use-document-workspac
 import { WorkspaceSidebar } from "./document-workspace/workspace-sidebar";
 
 export default function DocumentWorkspace() {
-  const workspace = useDocumentWorkspace();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const workspace = useDocumentWorkspace(fileInputRef);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const sidebarRef = useRef<HTMLDivElement>(null);
@@ -59,9 +60,21 @@ export default function DocumentWorkspace() {
   }, [isSidebarOpen]);
 
   return (
-    <main className="flex flex-1 flex-col bg-linen px-4 py-6 sm:px-6 lg:px-8">
-      <div className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-6">
-        <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+    <main className="flex h-dvh min-h-0 flex-1 flex-col overflow-hidden bg-linen sm:h-auto sm:min-h-dvh sm:overflow-visible sm:px-6 sm:py-6 lg:px-8">
+      <div className="mx-auto flex min-h-0 w-full max-w-[1600px] flex-1 flex-col gap-0 sm:gap-6">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="application/pdf,.pdf"
+          onChange={workspace.handleFileChange}
+          disabled={
+            workspace.phase === "uploading" ||
+            workspace.loadingChatId !== null
+          }
+          className="sr-only"
+          aria-label="Choose a PDF"
+        />
+        <header className="flex shrink-0 flex-col justify-between gap-4 px-3 py-2 sm:px-0 sm:py-0 sm:flex-row sm:items-end">
           <div className="flex items-start gap-3">
             <button
               ref={menuButtonRef}
@@ -93,7 +106,7 @@ export default function DocumentWorkspace() {
           </div>
         </header>
 
-        <div className="grid flex-1 gap-4 xl:min-h-[680px] xl:grid-cols-[250px_minmax(0,1fr)]">
+        <div className="grid min-h-0 flex-1 gap-0 sm:gap-4 xl:min-h-[680px] xl:grid-cols-[250px_minmax(0,1fr)]">
           {isSidebarOpen && (
             <button
               type="button"
@@ -114,7 +127,7 @@ export default function DocumentWorkspace() {
               onNavigate={() => setIsSidebarOpen(false)}
             />
           </div>
-          <div className="grid min-w-0 gap-4 xl:min-h-[680px] xl:grid-cols-[minmax(0,1.35fr)_minmax(360px,0.75fr)]">
+          <div className="grid min-h-0 min-w-0 gap-0 xl:min-h-[680px] xl:grid-cols-[minmax(0,1.35fr)_minmax(360px,0.75fr)]">
             <PdfPanel workspace={workspace} />
             <ChatPanel workspace={workspace} />
           </div>

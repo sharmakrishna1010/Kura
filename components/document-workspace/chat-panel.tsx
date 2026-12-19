@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import {
   Check,
   LockKeyhole,
@@ -20,7 +21,6 @@ export function ChatPanel({ workspace }: { workspace: WorkspaceState }) {
     activeDocument,
     selectedChatId,
     chatMessages,
-    chatScrollRef,
     isReady,
     isSending,
     messageLimitReached,
@@ -32,12 +32,20 @@ export function ChatPanel({ workspace }: { workspace: WorkspaceState }) {
     sendQuestion,
   } = workspace;
   const questionCharacterCount = question.length;
+  const chatScrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    chatScrollRef.current?.scrollTo({
+      top: chatScrollRef.current.scrollHeight,
+      behavior: "smooth",
+    });
+  }, [chatMessages, isSending]);
 
   return (
-    <aside className="flex h-[75vh] min-h-[560px] max-h-[760px] flex-col overflow-hidden rounded-[24px] border border-sandstone bg-[#f0ede6] shadow-[0_12px_40px_-32px_rgba(44,43,41,0.38)] xl:h-[82vh] xl:min-h-[680px] xl:max-h-[820px]">
-      <div className="flex min-h-[82px] items-center justify-between border-b border-sandstone px-5 sm:px-7">
+    <aside className="flex h-full min-h-0 max-h-none flex-col overflow-hidden bg-[#f0ede6] xl:h-[82vh] xl:min-h-[680px] xl:max-h-[820px] xl:rounded-[24px] xl:border xl:border-sandstone xl:shadow-[0_12px_40px_-32px_rgba(44,43,41,0.38)]">
+      <div className="flex min-h-[68px] items-center justify-between gap-2 border-b border-sandstone px-3 sm:min-h-[82px] sm:px-5 xl:px-7">
         <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-xl bg-cream text-charcoal">
+          <div className="hidden size-10 shrink-0 items-center justify-center rounded-xl bg-cream text-charcoal sm:flex">
             <MessageCircle size={18} strokeWidth={1.7} />
           </div>
           <div>
@@ -53,8 +61,27 @@ export function ChatPanel({ workspace }: { workspace: WorkspaceState }) {
             </p>
           </div>
         </div>
+        <button
+          type="button"
+          onClick={() => {
+            if (workspace.phase === "selected") {
+              void workspace.uploadFile();
+            } else {
+              workspace.openFilePicker();
+            }
+          }}
+          disabled={
+            workspace.phase === "uploading" ||
+            isSending ||
+            workspace.loadingChatId !== null
+          }
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-sandstone bg-cream px-3 text-[11px] font-medium text-charcoal transition hover:bg-putty disabled:cursor-not-allowed disabled:opacity-50 xl:hidden"
+        >
+          <Upload size={14} />
+          {workspace.phase === "selected" ? "Upload & index" : "Upload PDF"}
+        </button>
         <span
-          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-medium ${
+          className={`hidden items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-medium sm:inline-flex ${
             activeDocument?.available
               ? "bg-[#e2e9e1] text-[#526b56]"
               : "bg-putty text-slate"
@@ -74,6 +101,15 @@ export function ChatPanel({ workspace }: { workspace: WorkspaceState }) {
               : "Choose a PDF"}
         </span>
       </div>
+
+      {workspace.error && (
+        <p
+          className="border-b border-sandstone px-4 py-2 text-xs text-red-700 xl:hidden"
+          role="alert"
+        >
+          {workspace.error}
+        </p>
+      )}
 
       {isReady ? (
         <>

@@ -1,5 +1,6 @@
 "use client";
 
+import { UserButton, useUser } from "@clerk/nextjs";
 import { Plus, Trash2, Upload, X } from "lucide-react";
 import type { useDocumentWorkspace } from "./use-document-workspace";
 
@@ -13,7 +14,6 @@ export function WorkspaceSidebar({
   onNavigate: () => void;
 }) {
   const {
-    fileInputRef,
     phase,
     isSending,
     isStartingChat,
@@ -31,6 +31,32 @@ export function WorkspaceSidebar({
     deleteStoredDocument,
     deleteSavedChat,
   } = workspace;
+  const { user } = useUser();
+
+  async function deleteAccount() {
+    if (!user) {
+      window.alert("Your account is not ready yet. Please try again.");
+      return;
+    }
+
+    if (
+      !window.confirm(
+        "Delete your account? You will be signed out and this cannot be undone."
+      )
+    ) {
+      return;
+    }
+
+    try {
+      await user.delete();
+    } catch (error) {
+      window.alert(
+        error instanceof Error
+          ? `Could not delete your account: ${error.message}`
+          : "Could not delete your account. Please try again."
+      );
+    }
+  }
 
   return (
     <aside
@@ -85,7 +111,7 @@ export function WorkspaceSidebar({
           <button
             type="button"
             onClick={() => {
-              fileInputRef.current?.click();
+              workspace.openFilePicker();
               onNavigate();
             }}
             disabled={
@@ -240,6 +266,12 @@ export function WorkspaceSidebar({
           )}
         </div>
       </section>
+      <div className="flex shrink-0 items-center border-t border-sandstone px-2 pt-3">
+        <UserButton
+          showName
+          customMenuItems={[{ label: "Delete account", onClick: deleteAccount }]}
+        />
+      </div>
     </aside>
   );
 }

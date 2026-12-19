@@ -4,9 +4,9 @@ import {
   type ChangeEvent,
   type DragEvent,
   type FormEvent,
+  type RefObject,
   useCallback,
   useEffect,
-  useRef,
   useState,
 } from "react";
 import { MAX_MESSAGE_CHARACTERS } from "@/utils/message-limits";
@@ -23,10 +23,9 @@ import {
   readApiPayload,
 } from "./workspace-utils";
 
-export function useDocumentWorkspace() {
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const previewFrameRef = useRef<HTMLIFrameElement>(null);
-  const chatScrollRef = useRef<HTMLDivElement>(null);
+export function useDocumentWorkspace(
+  fileInputRef: RefObject<HTMLInputElement | null>
+) {
   const [file, setFile] = useState<File | null>(null);
   const [phase, setPhase] = useState<Phase>("empty");
   const [activeDocument, setActiveDocument] =
@@ -76,17 +75,6 @@ export function useDocumentWorkspace() {
   }, []);
 
   useEffect(() => {
-    if (!file || !previewFrameRef.current) {
-      return;
-    }
-
-    const url = URL.createObjectURL(file);
-    previewFrameRef.current.src = url;
-
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
-
-  useEffect(() => {
     let isCurrent = true;
 
     async function loadWorkspaceLists() {
@@ -117,18 +105,6 @@ export function useDocumentWorkspace() {
       isCurrent = false;
     };
   }, []);
-
-  useEffect(() => {
-    const chatScrollContainer = chatScrollRef.current;
-    if (!chatScrollContainer) {
-      return;
-    }
-
-    chatScrollContainer.scrollTo({
-      top: chatScrollContainer.scrollHeight,
-      behavior: "smooth",
-    });
-  }, [chatMessages, isSending]);
 
   function selectFile(nextFile: File) {
     if (phase === "uploading" || isSending || loadingChatId !== null) {
@@ -193,6 +169,10 @@ export function useDocumentWorkspace() {
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
+  }
+
+  function openFilePicker() {
+    fileInputRef.current?.click();
   }
 
   async function uploadFile() {
@@ -606,9 +586,6 @@ export function useDocumentWorkspace() {
   }
 
   return {
-    fileInputRef,
-    previewFrameRef,
-    chatScrollRef,
     file,
     phase,
     activeDocument,
@@ -632,6 +609,7 @@ export function useDocumentWorkspace() {
     messageLimitReached,
     isReady: phase === "ready" && activeDocument !== null,
     setQuestion,
+    openFilePicker,
     handleFileChange,
     handleDragOver,
     handleDragLeave,

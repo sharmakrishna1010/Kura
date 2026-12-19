@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import {
   ArrowUpRight,
   Check,
@@ -23,16 +24,25 @@ export function PdfPanel({ workspace }: { workspace: WorkspaceState }) {
     isSending,
     isDragging,
     error,
-    fileInputRef,
-    previewFrameRef,
     isReady,
-    handleFileChange,
     handleDragOver,
     handleDragLeave,
     handleDrop,
     clearFile,
     uploadFile,
   } = workspace;
+  const previewFrameRef = useRef<HTMLIFrameElement>(null);
+
+  useEffect(() => {
+    if (!file || !previewFrameRef.current) {
+      return;
+    }
+
+    const url = URL.createObjectURL(file);
+    previewFrameRef.current.src = url;
+
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
 
   return (
     <section className="hidden min-h-[620px] min-w-0 flex-col overflow-hidden rounded-[24px] border border-sandstone bg-cream shadow-[0_12px_40px_-32px_rgba(44,43,41,0.38)] xl:flex">
@@ -76,16 +86,6 @@ export function PdfPanel({ workspace }: { workspace: WorkspaceState }) {
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
       >
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="application/pdf,.pdf"
-          onChange={handleFileChange}
-          disabled={phase === "uploading" || workspace.loadingChatId !== null}
-          className="sr-only"
-          aria-label="Choose a PDF"
-        />
-
         {file || activeDocument?.available ? (
           <>
             <iframe
@@ -156,7 +156,7 @@ export function PdfPanel({ workspace }: { workspace: WorkspaceState }) {
               </p>
               <button
                 type="button"
-                onClick={() => fileInputRef.current?.click()}
+                onClick={workspace.openFilePicker}
                 className="mt-6 inline-flex h-11 items-center gap-2 rounded-full bg-charcoal px-5 text-sm font-medium text-cream transition hover:bg-charcoal/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-clay"
               >
                 <Upload size={16} />
