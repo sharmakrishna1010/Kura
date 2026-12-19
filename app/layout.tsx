@@ -30,7 +30,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <ClerkProvider appearance={{ theme: shadcn }}>
+        <ClerkProvider
+          appearance={{
+            theme: shadcn,
+            elements: {
+              userButtonBox: { flexDirection: "row" },
+            },
+          }}
+        >
           <SiteHeader />
           <div className="flex flex-1 flex-col">{children}</div>
         </ClerkProvider>
